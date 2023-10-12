@@ -140,22 +140,6 @@
 <a href="#140" id="140">140</a>
 <a href="#141" id="141">141</a>
 <a href="#142" id="142">142</a>
-<a href="#143" id="143">143</a>
-<a href="#144" id="144">144</a>
-<a href="#145" id="145">145</a>
-<a href="#146" id="146">146</a>
-<a href="#147" id="147">147</a>
-<a href="#148" id="148">148</a>
-<a href="#149" id="149">149</a>
-<a href="#150" id="150">150</a>
-<a href="#151" id="151">151</a>
-<a href="#152" id="152">152</a>
-<a href="#153" id="153">153</a>
-<a href="#154" id="154">154</a>
-<a href="#155" id="155">155</a>
-<a href="#156" id="156">156</a>
-<a href="#157" id="157">157</a>
-<a href="#158" id="158">158</a>
 </pre></div><pre class="rust"><code><span class="doccomment">//! Secp256r1 signatures.
 </span><span class="kw">use </span>digest::{consts::U32, core_api::BlockSizeUser, Digest, FixedOutput, FixedOutputReset};
 <span class="kw">use </span>k256::sha2::Sha512_256;
@@ -181,13 +165,9 @@
 
     <span class="doccomment">/// Construct a public key from a slice of bytes.
     </span><span class="kw">pub fn </span>from_bytes(bytes: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="self">Self</span>, Error&gt; {
-        <span class="kw">if </span>bytes.len() != <span class="number">33 </span>{
-            <span class="kw">return </span><span class="prelude-val">Err</span>(Error::MalformedPublicKey);
-        }
         <span class="kw">let </span>ep = p256::EncodedPoint::from_bytes(bytes).map_err(|<span class="kw">_</span>| Error::MalformedPublicKey)<span class="question-mark">?</span>;
         <span class="kw">if </span>!ep.is_compressed() {
-            <span class="comment">// This should never happen due to the size check above.
-            </span><span class="kw">return </span><span class="prelude-val">Err</span>(Error::MalformedPublicKey);
+            <span class="kw">return </span><span class="prelude-val">Err</span>(Error::MalformedPublicKey);
         }
         <span class="prelude-val">Ok</span>(PublicKey(ep))
     }
@@ -199,22 +179,10 @@
         message: <span class="kw-2">&amp;</span>[u8],
         signature: <span class="kw-2">&amp;</span>Signature,
     ) -&gt; <span class="prelude-ty">Result</span>&lt;(), Error&gt; {
-        <span class="comment">// Note that we must use Sha512_256 instead of our Hash here,
-        // even though it&#39;s the same thing, because it implements the Digest
-        // trait, so we can use verify_digest() below, which doesn&#39;t pre-hash
-        // the data (verify() does).
-        </span><span class="kw">let </span><span class="kw-2">mut </span>digest = Sha512_256::new();
-        <span class="kw">for </span>byte <span class="kw">in </span><span class="kw-2">&amp;</span>[context, message] {
-            &lt;Sha512_256 <span class="kw">as </span>Digest&gt;::update(<span class="kw-2">&amp;mut </span>digest, byte);
-        }
-        <span class="kw">let </span>sig = ecdsa::Signature::from_der(signature.<span class="number">0</span>.as_ref())
-            .map_err(|<span class="kw">_</span>| Error::MalformedSignature)<span class="question-mark">?</span>;
-        <span class="kw">let </span>verify_key = ecdsa::VerifyingKey::from_encoded_point(<span class="kw-2">&amp;</span><span class="self">self</span>.<span class="number">0</span>)
-            .map_err(|<span class="kw">_</span>| Error::MalformedPublicKey)<span class="question-mark">?</span>;
-
-        verify_key
-            .verify_digest(digest, <span class="kw-2">&amp;</span>sig)
-            .map_err(|<span class="kw">_</span>| Error::VerificationFailed)
+        <span class="kw">let </span>digest = Sha512_256::new()
+            .chain_update(context)
+            .chain_update(message);
+        <span class="self">self</span>.verify_digest(digest, signature)
     }
 
     <span class="doccomment">/// Verify signature without using any domain separation scheme.
@@ -302,9 +270,9 @@
     }
 
     <span class="kw">fn </span>sign(<span class="kw-2">&amp;</span><span class="self">self</span>, context: <span class="kw-2">&amp;</span>[u8], message: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Result</span>&lt;Signature, Error&gt; {
-        <span class="kw">let </span><span class="kw-2">mut </span>digest = Sha512_256::new();
-        &lt;Sha512_256 <span class="kw">as </span>Digest&gt;::update(<span class="kw-2">&amp;mut </span>digest, context);
-        &lt;Sha512_256 <span class="kw">as </span>Digest&gt;::update(<span class="kw-2">&amp;mut </span>digest, message);
+        <span class="kw">let </span>digest = sha2::Sha256::new()
+            .chain_update(context)
+            .chain_update(message);
         <span class="kw">let </span>signature: ecdsa::Signature = <span class="self">self</span>.sk.sign_digest(digest);
         <span class="prelude-val">Ok</span>(signature.to_der().as_bytes().to_vec().into())
     }
